@@ -1,37 +1,8 @@
-<h1 align="center">Local RAG Search</h1>
+# Local RAG Search
 
-<p align="center">
-  <strong>Local-first hybrid retrieval for RAG: BM25 + Qwen embeddings + reciprocal rank fusion, with ranking provenance you can inspect.</strong>
-</p>
+Local hybrid retrieval with BM25, Qwen embeddings, and reciprocal rank fusion (RRF).
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-111827?style=flat-square&logo=python" alt="Python" />
-  <img src="https://img.shields.io/badge/FastAPI-111827?style=flat-square&logo=fastapi" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/BM25-111827?style=flat-square" alt="BM25" />
-  <img src="https://img.shields.io/badge/Qwen_Embeddings-111827?style=flat-square" alt="Qwen embeddings" />
-  <img src="https://img.shields.io/badge/RRF-111827?style=flat-square" alt="RRF" />
-</p>
-
-<p align="center">
-  <a href="#key-result">Key result</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#evaluation">Evaluation</a>
-</p>
-
-## At a glance
-
-| | |
-|---|---|
-| **Problem** | Lexical search catches exact terms; dense search catches semantic paraphrases. Either one alone can miss useful documents. |
-| **What I built** | A local hybrid retriever that runs BM25 and Qwen dense retrieval, fuses them with RRF, and exposes the rank contribution of each signal. |
-| **Evidence** | On a frozen 64-query Confluence slice over 5,189 documents, hybrid RRF reached **0.7630 Recall@10**, **0.7418 MRR@20**, and **0.8438 Hit@10**. |
-| **Design focus** | Retrieval quality that is measurable and explainable — not hidden behind a chatbot. |
-
-> [!NOTE]
-> Every result carries its **BM25 rank, Dense rank, and final RRF rank**, so it is possible to inspect why fusion helped or hurt.
-
-## Key result
+## Results
 
 Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from EnterpriseRAG-Bench v1.0.0 over **5,189 documents**:
 
@@ -76,12 +47,6 @@ The repository keeps one shared `SearchService` behind the browser demo, CLI, an
 - **Embedding cache** — avoid recomputing unchanged local embeddings.
 - **Typed query signals** — optionally provide `lex`, `vec`, `hyde`, and `intent` fields.
 - **One service boundary** — browser demo, CLI, and FastAPI all use the same retrieval implementation.
-
-### Why this project
-
-A RAG system can look good in a chat UI while the retriever underneath is weak or impossible to debug. This project isolates retrieval as its own engineering problem: compare lexical and dense search, fuse rankings without mixing incompatible raw scores, measure the result on a frozen query set, and expose enough provenance to explain individual ranking changes.
-
-The repository is **inspired by QMD's local retrieval and typed-query ideas**, but it is **not a QMD clone**; the implementation and evaluation are intentionally narrower.
 
 ## Quickstart
 
