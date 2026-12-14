@@ -100,3 +100,22 @@ indices (5/5 cases).
 
 [Raw pilot report](../runs/hydradb-qwen-probe-v2/pilot.json) ·
 [Resumable checkpoint](../runs/hydradb-qwen-probe-v2/checkpoint.jsonl)
+
+## Full run recovery (2026-12-14)
+
+The first [GitHub Actions run](https://github.com/kolihhan/local-rag-search/actions/runs/49219662612)
+completed 34/64 queries (1,341/2,521 pairs including the pilot). Query
+`qst_0259` returned HTTP 400 because llama.cpp allocated only 1,024
+tokens per slot (`-c 16384 -np 16`), while a candidate input required
+1,180 tokens. The run uploaded its partial checkpoint and server log.
+The recovered 34-query checkpoint was verified against the original pilot,
+frozen candidate pools and ranks, report hash, and finite scores; the old
+server logged zero input truncations. The artifact SHA-256 was verified.
+
+The retry uses 65,536 total context and 4 slots (16,384 per slot), the same
+pinned model/server, and unchanged queries and passage strings. It resumes
+the remaining 30 queries using
+[checkpoint-recovered-34.jsonl](../runs/hydradb-qwen-probe-v2/checkpoint-recovered-34.jsonl).
+This is a capacity fix, not a model or retrieval ablation change. Timing
+across the two Actions runs and the local pilot is not comparable.
+A full report is published only when all 64 queries and 2,521 pairs verify.

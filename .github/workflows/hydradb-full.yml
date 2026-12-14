@@ -63,17 +63,17 @@ jobs:
           "$server" --version
           "$server" -m "$work/model.gguf" --reranking --pooling rank \
             --host 127.0.0.1 --port 18765 -t "$threads" -tb "$threads" \
-            -c 16384 -np 16 -b 1024 -ub 1024 -ngl 0 \
+            -c 65536 -np 4 -b 1024 -ub 1024 -ngl 0 \
             > "$RUN_DIR/server.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -60 "$RUN_DIR/server.log"; fi; kill "$server_pid" 2>/dev/null || true; exit "$status"' EXIT
           for i in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:18765/health; then break; fi
             kill -0 "$server_pid"
             sleep 2
           done
           curl -fsS http://127.0.0.1:18765/health
-          cp "$RUN_DIR/checkpoint.jsonl" "$RUN_DIR/checkpoint-full.jsonl"
+          cp "$RUN_DIR/checkpoint-recovered-34.jsonl" "$RUN_DIR/checkpoint-full.jsonl"
           python evaluation/probe_qwen_reranker.py \
             --slice "$work/slice_0001" --slice "$work/slice_0002" \
             --questions "$work/questions.jsonl" --model "$work/model.gguf" \
@@ -96,6 +96,19 @@ jobs:
           assert report["n"] == report["total"] == len(report["per_query"]) == 64
           assert report["candidate_pairs"] == 2521
           assert len((root / "checkpoint-full.jsonl").read_text().splitlines()) == 65
+          report["execution_provenance"] = {
+              "resumed_queries": 34,
+              "fresh_queries": 30,
+              "recovered_from_run": 49219662612,
+              "recovered_artifact": 16722577198,
+              "previous_context_per_slot": 1024,
+              "new_context_per_slot": 16384,
+              "new_parallel_slots": 4,
+              "runner": "ubuntu-24.04",
+              "workflow_run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "note": "Same model and passage strings; zero logged input truncations in recovered and resumed jobs. Mixed CPU settings, not a latency benchmark."
+          }
+          (root / "report.json").write_text(json.dumps(report, indent=2) + "\n")
           summary = report["summary"]["all"]
           labels = {
               "rrf_frozen": "Frozen RRF",
@@ -105,7 +118,7 @@ jobs:
           }
           lines = [
               "## Completed offline ablation: 64/64 queries, 2,521 pairs",
-              "8 pilot queries reused; 56 fresh queries scored on GitHub Actions.",
+              "34 recovered queries reused (8 pilot + 26 first Actions run); 30 fresh queries scored on GitHub Actions.",
               "Timing includes mixed CPU environments and is not a latency benchmark.",
               "",
               "| Arm | MiniLM Recall@10 | Qwen Recall@10 | MiniLM MRR@20 | Qwen MRR@20 |",
