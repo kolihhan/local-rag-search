@@ -2,7 +2,7 @@
 
 Local hybrid retrieval with BM25, Qwen embeddings, and reciprocal rank fusion (RRF).
 
-## Results
+## Key result
 
 Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from EnterpriseRAG-Bench v1.0.0 over **5,189 documents**:
 
@@ -15,6 +15,8 @@ Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from E
 In this frozen slice, RRF recovered **5 BM25 top-10 misses** while losing 2 BM25 top-10 hits. That supports hybrid retrieval here; it is not a claim that fusion is universally better.
 
 Source of truth: [`runs/enterprise-rag-qwen-core-v1/report.json`](runs/enterprise-rag-qwen-core-v1/report.json).
+
+**Research archive (not the shipped default):** [HydraDB-inspired reranker experiments](docs/research/hydradb/README.md) includes the completed 64-query graph/reranker ablations, MRR audit, 12-query metadata check, raw outputs, and reproduction scripts. The canonical result above is unchanged.
 
 ## Architecture
 
@@ -107,6 +109,8 @@ That 6-query run is a **product sanity check**, **not research evidence**. Evalu
 The older 12-query metadata-extra Qwen experiment remains in the repository as historical development evidence. It is no longer the canonical source for portfolio metrics; see `docs/p2-enterprise-rag-benchmark.md`.
 
 ## Design decisions
+
+This project is inspired by QMD, not a QMD clone; see [QMD inspiration](docs/qmd-inspiration.md).
 
 - **BM25 + dense retrieval** so exact identifiers and semantic paraphrases can both surface.
 - **RRF instead of raw-score mixing** because BM25 and vector scores are not directly comparable.
