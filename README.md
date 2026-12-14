@@ -1,10 +1,14 @@
 # Local RAG Search
 
-Local hybrid retrieval with BM25, Qwen embeddings, and reciprocal rank fusion (RRF).
+Local-first hybrid RAG retrieval with BM25, Qwen3 embeddings and reciprocal rank fusion (RRF), with reproducible experiments on reranking and graph expansion.
 
-## Key result
+**Latest research (2026-12-14):** preserving the first RRF result and reranking the remaining candidates with Qwen increased Recall@10 from **76.30% to 83.31%** and MRR@20 from **0.7418 to 0.7660** in an offline exploratory replay. BM25 + Dense RRF remains the shipped default.
 
-Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from EnterpriseRAG-Bench v1.0.0 over **5,189 documents**:
+## Key results
+
+Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from EnterpriseRAG-Bench v1.0.0 over **5,189 documents**.
+
+### Shipped retrieval baseline
 
 | Retrieval arm | Recall@10 | MRR@20 | Hit@10 |
 |---|---:|---:|---:|
@@ -12,13 +16,29 @@ Frozen evaluation on **64 Confluence-only, qrel-compatible core queries** from E
 | Qwen Dense | 0.6797 | 0.6919 | 0.7656 |
 | **BM25 + Dense RRF** | **0.7630** | **0.7418** | **0.8438** |
 
-In this frozen slice, RRF recovered **5 BM25 top-10 misses** while losing 2 BM25 top-10 hits. That supports hybrid retrieval here; it is not a claim that fusion is universally better.
+RRF recovered 5 BM25 top-10 misses while losing 2 BM25 top-10 hits.
 
-Source of truth: [`runs/enterprise-rag-qwen-core-v1/report.json`](runs/enterprise-rag-qwen-core-v1/report.json).
+### Latest reranking and graph research
 
-**Research archive (not the shipped default):** [HydraDB-inspired reranker experiments](docs/research/hydradb/README.md) includes the completed 64-query graph/reranker ablations, MRR audit, 12-query metadata check, raw outputs, and reproduction scripts. The canonical result above is unchanged.
+| Retrieval arm | Recall@10 | MRR@20 |
+|---|---:|---:|
+| BM25 + Dense RRF (baseline) | 0.7630 | 0.7418 |
+| V2 Qwen reranker | 0.8331 | 0.6975 |
+| V2 graph expansion + Qwen | 0.8358 | 0.6878 |
+| V3 fresh Qwen single-passage | 0.8331 | 0.7046 |
+| V3 multi-passage max | 0.8065 | 0.7765 |
+| **V3 preserve RRF rank 1 + Qwen rerank rest** | **0.8331** | **0.7660** |
 
-## Architecture
+The preferred research candidate improves recall by **7.01 percentage points** and MRR by **0.0242** over the default baseline, without graph expansion.
+
+- Wholesale Qwen reranking boosted recall but demoted some previously correct top-ranked results.
+- Graph expansion contributed only 0.27 percentage points of Recall@10 over V2 Qwen alone, while MRR fell.
+- Multi-passage scoring achieved higher MRR than the preferred candidate but lower recall and required roughly three times as many scoring pairs as its V3 single-passage control.
+- Preserving RRF rank 1 offers a promising quality trade-off. The V3 result is a **post-hoc offline replay**, not a held-out evaluation or a shipped feature. A repeat on the V2 saved scores gave 0.8331 Recall@10 and 0.7647 MRR@20.
+
+**Evidence:** [canonical baseline report](runs/enterprise-rag-qwen-core-v1/report.json) · [V2 report](runs/hydradb-qwen-probe-v2/report.json) · [V3 report](runs/hydradb-reranker-v3/report.json) · [research archive, MRR audit and reproduction instructions](docs/research/hydradb/README.md).
+
+## Architecture (shipped default)
 
 ```mermaid
 flowchart LR
@@ -40,6 +60,8 @@ query
 ```
 
 The repository keeps one shared `SearchService` behind the browser demo, CLI, and FastAPI surface.
+
+The experimental candidate retains RRF rank 1 and reranks the remaining candidates with Qwen. It is implemented as an evaluation probe, not an option exposed by the default retrieval service.
 
 ## What the system exposes
 
@@ -94,7 +116,7 @@ The CLI `--explain` option controls presentation of rank details. At the service
 ## Evaluation
 
 > [!IMPORTANT]
-> The resume-facing run is a **64-query Confluence slice**, **not the full EnterpriseRAG-Bench leaderboard benchmark**. Retrieval metrics measure ranking quality, not generated-answer quality.
+> The canonical and exploratory core results use the same **64-query Confluence slice**, **not the full EnterpriseRAG-Bench leaderboard benchmark**. Retrieval metrics measure ranking quality, not generated-answer quality. Neither the core slice nor the separate 12-query metadata development cohort is held out from research.
 
 The repository also includes a **6-query deterministic demo evaluation** for local product checks:
 
@@ -106,7 +128,7 @@ The repository also includes a **6-query deterministic demo evaluation** for loc
 
 That 6-query run is a **product sanity check**, **not research evidence**. Evaluation queries and gold document IDs stay outside runtime search inputs.
 
-The older 12-query metadata-extra Qwen experiment remains in the repository as historical development evidence. It is no longer the canonical source for portfolio metrics; see `docs/p2-enterprise-rag-benchmark.md`.
+The separate 12-query metadata development check is documented in the [research archive](docs/research/hydradb/README.md). It is not combined with the canonical core metrics. See also [`docs/p2-enterprise-rag-benchmark.md`](docs/p2-enterprise-rag-benchmark.md) for the original benchmark protocol.
 
 ## Design decisions
 
@@ -120,7 +142,8 @@ This project is inspired by QMD, not a QMD clone; see [QMD inspiration](docs/qmd
 
 ## Limitations
 
-- The frozen evaluation is Confluence-only.
+- The frozen evaluation is Confluence-only, and the exploratory reranking policy needs genuinely held-out validation before default adoption.
+- Fresh Qwen reranker runs showed score and rank drift. No end-to-end reranking latency or speed improvement has been established.
 - Dense retrieval adds embedding/index cost that BM25 avoids.
 - On the measured local 64-query run, hybrid query latency was materially higher than BM25; the quality/latency trade-off should be treated as environment-specific rather than a universal deployment number.
 - The browser demo uses a small bundled corpus and lightweight embedding fixture rather than the benchmark dataset/model path.
